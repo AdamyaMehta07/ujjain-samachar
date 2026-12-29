@@ -1,4 +1,4 @@
-
+from routes import storage
 from jose import jwt
 from passlib.context import CryptContext
 
@@ -15,6 +15,10 @@ from pymongo import MongoClient
 from datetime import datetime
 
 app = FastAPI()
+
+app.include_router(storage.router)
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
