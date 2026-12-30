@@ -1,6 +1,7 @@
 from routes import storage
 from jose import jwt
 from passlib.context import CryptContext
+from services.s3_service import upload_file_to_s3
 
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -187,47 +188,51 @@ def login(data: dict):
         "message": "Invalid Credentials"
     }
 
-# ================= UPDATE NEWS =================
 
-@app.put("/update-news/{news_id}")
-async def update_news(
-    news_id: int,
+# ================= UPLOAD NEWS =================
+
+@app.post("/upload-news")
+async def upload_news(
     title: str = Form(...),
     description: str = Form(...),
     media: UploadFile = File(...)
 ):
 
-    media_path = f"uploads/{media.filename}"
-
-    with open(media_path, "wb") as buffer:
-        shutil.copyfileobj(media.file, buffer)
-
-    news_collection.update_one(
-
-        {"id": news_id},
-
-        {
-            "$set": {
-
-                "title": title,
-
-                "description": description,
-
-                "media":
-                    f"https://ujjain-samachar.onrender.com/{media_path}",
-
-                "type":
-                    "video"
-                    if media.content_type.startswith("video")
-                    else "image"
-            }
+    # Validate image
+    if not media.content_type or not media.content_type.startswith("image/"):
+        return {
+            "success": False,
+            "message": "Only image files are allowed"
         }
 
+    # Upload image to AWS S3
+    media_url = upload_file_to_s3(
+        file=media.file,
+        filename=media.filename,
+        content_type=media.content_type
     )
 
-    return {
-        "message": "News Updated Successfully"
+    news_count = news_collection.count_documents({})
+
+    new_news = {
+        "id": news_count + 1,
+        "title": title,
+        "description": description,
+        "media": media_url,
+        "type": "image",
+        "time": datetime.now().strftime("%d %b %Y | %I:%M %p"),
+        "likes": 0,
+        "comments": []
     }
+
+    news_collection.insert_one(new_news)
+
+    return {
+        "success": True,
+        "message": "News Uploaded Successfully to AWS S3",
+        "media_url": media_url
+    }
+
 # ================= LIKE NEWS =================
 
 @app.put("/like-news/{news_id}")
