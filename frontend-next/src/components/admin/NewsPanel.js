@@ -61,11 +61,26 @@ export default function NewsPanel() {
         editId ? `/update-news/${editId}` : "/upload-news",
         { method: editId ? "PUT" : "POST", body: fd }
       );
+      // Naya backend galti par bhi HTTP 200 deta hai ({success:false, message}),
+      // aur jo endpoint hata diya gaya ho uspe FastAPI {detail: "Not Found"} deta hai.
+      if (res.success === false) {
+        toast(res.message || "Upload nahi ho paya.", "error");
+        return;
+      }
+      if (res.detail) {
+        toast(
+          editId
+            ? "Edit abhi server par available nahi hai (update-news hata diya gaya hai)."
+            : "Upload nahi ho paya. Server ne mana kar diya.",
+          "error"
+        );
+        return;
+      }
       toast(res.message || "Done");
       reset();
       reload();
     } catch {
-      toast("Upload fail ho gaya. Server ya Cloudinary keys check karo.", "error");
+      toast("Upload fail ho gaya. Server ya storage (S3) keys check karo.", "error");
     } finally {
       setBusy(false);
     }
@@ -119,7 +134,7 @@ export default function NewsPanel() {
               accept="image/*,video/*"
               file={file}
               onChange={setFile}
-              hint="Image ya video"
+              hint="Image (naya server sirf image leta hai)"
             />
             <div className="flex gap-3">
               <button type="submit" disabled={busy} className="btn btn-primary flex-1 !py-3">
